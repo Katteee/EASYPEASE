@@ -1,5 +1,5 @@
 <?php
-// Параметры подключения к базе данных MySQL (XAMPP)
+// Parametry připojení k databázi MySQL (XAMPP)
 $host    = '127.0.0.1';
 $db      = 'library_system';
 $user    = 'root';
@@ -8,9 +8,9 @@ $charset = 'utf8mb4';
 
 $dsn = "mysql:host=$host;dbname=$db;charset=$charset";
 $options = [
-    PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION, // Выброс исключений при ошибках SQL
-    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,       // Ассоциативные массивы по умолчанию
-    PDO::ATTR_EMULATE_PREPARES   => false,                  // Настоящие Prepared Statements (защита от SQL Injection)
+    PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION, // Při chybě SQL se vyhodí výjimka
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,       // Výsledky standardně jako asociativní pole
+    PDO::ATTR_EMULATE_PREPARES   => false,                  // Skutečné připravené dotazy (ochrana proti SQL injection)
 ];
 
 // Instalační skript (tools/setup.php) si připojení vytváří sám – databáze ještě nemusí existovat.

@@ -33,5 +33,9 @@ msg_header('Detail zprávy', $received ? 'inbox' : 'sent');
 <p><strong>Stav:</strong> <span class="badge <?= $message['is_read'] ? 'badge-success' : 'badge-warning' ?>"><?= $message['is_read'] ? 'Přečteno' : 'Nepřečteno' ?></span></p>
 <hr style="margin:20px 0">
 <p style="white-space:pre-wrap;overflow-wrap:anywhere"><?= msg_h($message['body']) ?></p>
-</div><a class="btn btn-secondary" href="<?= $received ? 'inbox.php' : 'sent.php' ?>">← Zpět</a>
+</div>
+<?php if ($received): // odpovědět lze jen na přijatou zprávu ?>
+<a class="btn btn-primary" href="new.php?reply=<?= (int)$message['id'] ?>">↩ Odpovědět</a>
+<?php endif; ?>
+<a class="btn btn-secondary" href="<?= $received ? 'inbox.php' : 'sent.php' ?>">← Zpět</a>
 <?php msg_footer(); ?>

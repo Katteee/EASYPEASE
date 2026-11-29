@@ -16,6 +16,28 @@ try {
     error_log((string)$ex);
     $errors[] = 'Seznam příjemců se nepodařilo načíst.';
 }
+
+// Odpověď na zprávu (new.php?reply=ID): předvyplní příjemce, předmět „Re: …“ a citaci původního textu.
+// Odpovídat lze jen na zprávu, kterou přihlášený uživatel sám přijal.
+$replyId = filter_var($_GET['reply'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $replyId) {
+    try {
+        $stmt = $pdo->prepare('SELECT sender_id, subject, body, created_at FROM messages WHERE id = ? AND receiver_id = ?');
+        $stmt->execute([$replyId, $userId]);
+        if ($orig = $stmt->fetch()) {
+            $origSubject = message_decrypt($orig['subject']);
+            $recipient = (string)$orig['sender_id'];
+            $subject = mb_substr(preg_match('/^Re:/iu', $origSubject) ? $origSubject : 'Re: ' . $origSubject, 0, 150, 'UTF-8');
+            // Citace původní zprávy (každý řádek uvozen „> “), kurzor zůstane nad ní
+            $body = "\n\n--- " . msg_date($orig['created_at']) . " ---\n> "
+                  . str_replace("\n", "\n> ", message_decrypt($orig['body']));
+        }
+    } catch (Throwable $ex) {
+        error_log((string)$ex);
+        $errors[] = 'Původní zprávu se nepodařilo načíst.';
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = $_POST['csrf'] ?? null;
     $recipient = is_string($_POST['recipient'] ?? null) ? $_POST['recipient'] : '';

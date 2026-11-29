@@ -1,4 +1,4 @@
 <?php
-// Главная страница: перенаправление в каталог книг
+// Hlavní stránka: přesměrování do katalogu knih
 header('Location: books.php');
 exit;

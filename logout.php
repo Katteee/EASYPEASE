@@ -3,10 +3,10 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Очищаем данные сессии
+// Vymazání dat relace
 $_SESSION = [];
 
-// Удаляем cookie сессии в браузере
+// Smazání cookie relace v prohlížeči
 if (ini_get("session.use_cookies")) {
     $params = session_get_cookie_params();
     setcookie(
@@ -20,7 +20,7 @@ if (ini_get("session.use_cookies")) {
     );
 }
 
-// Уничтожаем сессию на сервере
+// Zrušení relace na serveru
 session_destroy();
 
 header("Location: login.php");

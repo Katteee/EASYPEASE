@@ -1,5 +1,5 @@
 <?php
-// Безопасные настройки cookie для сессии (защита от XSS и CSRF)
+// Bezpečné nastavení cookie relace (ochrana proti XSS a CSRF)
 if (session_status() === PHP_SESSION_NONE) {
     session_set_cookie_params([
         'lifetime' => 0,
@@ -11,7 +11,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Базовый URL приложения (работает и в корне сервера, и в подпапке, напр. /EASYPEASE)
+// Základní URL aplikace (funguje v kořeni serveru i v podsložce, např. /EASYPEASE)
 function app_url(string $path = ''): string {
     static $base = null;
     if ($base === null) {
@@ -24,7 +24,7 @@ function app_url(string $path = ''): string {
     return $base . '/' . ltrim($path, '/');
 }
 
-// 1. Защита от Session Hijacking (привязка сессии к User-Agent браузера)
+// 1. Ochrana proti session hijacking (relace je svázána s User-Agentem prohlížeče)
 $currentUserAgent = $_SERVER['HTTP_USER_AGENT'] ?? '';
 if (isset($_SESSION['user_id'])) {
     if (!isset($_SESSION['USER_AGENT'])) {
@@ -37,7 +37,7 @@ if (isset($_SESSION['user_id'])) {
     }
 }
 
-// 2. Автоматический логаут после 20 минут неактивности (1200 секунд)
+// 2. Automatické odhlášení po 20 minutách nečinnosti (1200 sekund)
 if (isset($_SESSION['user_id'], $_SESSION['LAST_ACTIVITY']) && (time() - $_SESSION['LAST_ACTIVITY'] > 1200)) {
     session_unset();
     session_destroy();
@@ -46,7 +46,7 @@ if (isset($_SESSION['user_id'], $_SESSION['LAST_ACTIVITY']) && (time() - $_SESSI
 }
 $_SESSION['LAST_ACTIVITY'] = time();
 
-// 3. Проверка авторизации (доступ только для вошедших пользователей)
+// 3. Kontrola přihlášení (přístup jen pro přihlášené uživatele)
 function require_login(): void {
     if (!isset($_SESSION['user_id'])) {
         header("Location: " . app_url("login.php"));
@@ -54,7 +54,7 @@ function require_login(): void {
     }
 }
 
-// 4. Проверка прав администратора (доступ только для роли admin)
+// 4. Kontrola oprávnění administrátora (přístup jen pro roli admin)
 function require_admin(): void {
     require_login();
     if (($_SESSION['role'] ?? '') !== 'admin') {

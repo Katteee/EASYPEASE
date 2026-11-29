@@ -1,0 +1,5 @@
+# Zakázat výpis obsahu složek (např. /admin/, /messages/)
+Options -Indexes
+
+# Interní složky nejsou přístupné z prohlížeče
+RedirectMatch 403 ^.*/(config|includes|database|\.git)(/|$)

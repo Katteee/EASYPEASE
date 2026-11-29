@@ -1,273 +1,192 @@
 <?php
+/**
+ * Profil přihlášeného uživatele.
+ * Zobrazuje osobní údaje, roli v systému a odkaz na interní zprávy.
+ * Uživatel může upravit POUZE své údaje – ID se bere výhradně ze session, nikdy z formuláře.
+ */
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/auth_check.php';
+require_once __DIR__ . '/includes/user_service.php';
+require_once __DIR__ . '/includes/image_upload.php';
 
-// Доступ только для авторизованных пользователей
 require_login();
 
-// ID берётся строго из сессии (защита от подмены чужого ID)
 $userId  = (int)$_SESSION['user_id'];
 $errors  = [];
 $success = '';
 
-$stmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
-$stmt->execute([$userId]);
-$user = $stmt->fetch();
+/** Načte uživatele z DB a dešifruje citlivé údaje. */
+function load_user(PDO $pdo, int $id): ?array {
+    $st = $pdo->prepare('SELECT * FROM users WHERE id = ?');
+    $st->execute([$id]);
+    $row = $st->fetch();
+    return $row ? user_decrypt($row) : null;
+}
 
-if (!$user) {
-    header("Location: logout.php");
+$user = load_user($pdo, $userId);
+if (!$user) {               // účet mezitím smazán
+    header('Location: logout.php');
     exit();
 }
+$form = $user;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+    if (!csrf_valid()) {
+        $errors[] = 'Platnost formuláře vypršela, odešlete ho prosím znovu.';
 
-    // 1. Обновление личных данных и пароля
-    if ($action === 'update_profile') {
-        $first_name = trim($_POST['first_name'] ?? '');
-        $last_name  = trim($_POST['last_name'] ?? '');
-        $email      = trim($_POST['email'] ?? '');
-        $phone      = trim($_POST['phone'] ?? '');
-        $gender     = $_POST['gender'] ?? '';
-        $new_pass   = $_POST['new_password'] ?? '';
-
-        if (empty($first_name) || empty($last_name) || empty($email) || empty($phone) || !in_array($gender, ['male', 'female', 'other'], true)) {
-            $errors[] = "Vyplňte prosím všechna povinná pole.";
+    // 1) Úprava osobních údajů (případně i hesla)
+    } elseif ($action === 'update_profile') {
+        [$data, $errors] = user_validate($_POST, false, false);
+        if (!$errors && user_email_taken($pdo, $data['email'], $userId)) {
+            $errors[] = 'Tento e-mail již používá jiný uživatel.';
         }
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors[] = "Zadejte platný formát e-mailu.";
-        }
-        if (!preg_match('/^[0-9+\s\-]{9,20}$/', $phone)) {
-            $errors[] = "Zadejte platné telefonní číslo.";
-        }
-        if (!empty($new_pass) && strlen($new_pass) < 6) {
-            $errors[] = "Nové heslo musí mít alespoň 6 znaků.";
-        }
-
-        if (empty($errors)) {
-            $check = $pdo->prepare("SELECT id FROM users WHERE email = ? AND id != ?");
-            $check->execute([$email, $userId]);
-            if ($check->fetch()) {
-                $errors[] = "Tento e-mail již používá jiný uživatel.";
-            }
-        }
-
-        if (empty($errors)) {
-            if (!empty($new_pass)) {
-                $hash = password_hash($new_pass, PASSWORD_DEFAULT);
-                $upd  = $pdo->prepare("UPDATE users SET first_name = ?, last_name = ?, email = ?, phone = ?, gender = ?, password = ? WHERE id = ?");
-                $upd->execute([$first_name, $last_name, $email, $phone, $gender, $hash, $userId]);
-            } else {
-                $upd = $pdo->prepare("UPDATE users SET first_name = ?, last_name = ?, email = ?, phone = ?, gender = ? WHERE id = ?");
-                $upd->execute([$first_name, $last_name, $email, $phone, $gender, $userId]);
-            }
-
-            $_SESSION['first_name'] = $first_name;
-            $success = "Údaje byly úspěšně aktualizovány.";
-
-            $stmt->execute([$userId]);
-            $user = $stmt->fetch();
-        }
-    }
-
-    // 2. Загрузка аватара, ресайз 800 x XXX и конвертация в JPEG (quality 90)
-    if ($action === 'upload_avatar') {
-        if (!isset($_FILES['avatar']) || $_FILES['avatar']['error'] !== UPLOAD_ERR_OK) {
-            $errors[] = "Chyba při nahrávání souboru. Vyberte prosím obrázek.";
+        if (!$errors) {
+            user_update($pdo, $userId, $data);
+            $_SESSION['first_name'] = $data['first_name'];
+            $success = 'Údaje byly úspěšně uloženy.';
+            $user = $form = load_user($pdo, $userId);
         } else {
-            $fileTmp  = $_FILES['avatar']['tmp_name'];
-            $fileSize = $_FILES['avatar']['size'];
+            $form = array_merge($user, $data); // ponechat, co uživatel napsal
+        }
 
-            if ($fileSize > 5 * 1024 * 1024) {
-                $errors[] = "Soubor je příliš velký (maximum je 5 MB).";
-            }
-
-            $finfo = new finfo(FILEINFO_MIME_TYPE);
-            $mime  = $finfo->file($fileTmp);
-            $allowedMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-
-            if (!in_array($mime, $allowedMimes, true)) {
-                $errors[] = "Nepodporovaný formát. Povoleny jsou pouze JPEG, PNG, GIF a WebP.";
-            }
-
-            $imgInfo = @getimagesize($fileTmp);
-            if ($imgInfo === false || $imgInfo[0] < 50 || $imgInfo[1] < 50) {
-                $errors[] = "Soubor není platný obrázek nebo má příliš malé rozlišení (min. 50×50 px).";
-            }
-
-            if (empty($errors)) {
-                if (!extension_loaded('gd')) {
-                    $errors[] = "Na serveru není povoleno rozšíření PHP GD pro zpracování obrázků.";
-                } else {
-                    $srcImg = match ($mime) {
-                        'image/jpeg' => @imagecreatefromjpeg($fileTmp),
-                        'image/png'  => @imagecreatefrompng($fileTmp),
-                        'image/gif'  => @imagecreatefromgif($fileTmp),
-                        'image/webp' => @imagecreatefromwebp($fileTmp),
-                        default      => false,
-                    };
-
-                    if (!$srcImg) {
-                        $errors[] = "Obrázek se nepodařilo zpracovat.";
-                    } else {
-                        $origW = imagesx($srcImg);
-                        $origH = imagesy($srcImg);
-
-                        // Пропорциональный ресайз до ширины 800 px (800 x XXX)
-                        $targetW = 800;
-                        $targetH = (int)round($origH * ($targetW / $origW));
-
-                        $dstImg = imagecreatetruecolor($targetW, $targetH);
-                        $white  = imagecolorallocate($dstImg, 255, 255, 255);
-                        imagefill($dstImg, 0, 0, $white);
-                        imagecopyresampled($dstImg, $srcImg, 0, 0, 0, 0, $targetW, $targetH, $origW, $origH);
-
-                        $uploadDir = __DIR__ . '/uploads/avatars/';
-                        if (!is_dir($uploadDir)) {
-                            mkdir($uploadDir, 0777, true);
-                        }
-
-                        $newFileName = 'avatar_' . $userId . '_' . time() . '.jpg';
-                        $targetPath  = $uploadDir . $newFileName;
-
-                        // Сохранение в JPEG с качеством 90
-                        if (imagejpeg($dstImg, $targetPath, 90)) {
-                            $oldAvatar = $user['avatar'] ?? '';
-                            if ($oldAvatar && $oldAvatar !== 'default_avatar.jpg' && file_exists($uploadDir . $oldAvatar)) {
-                                @unlink($uploadDir . $oldAvatar);
-                            }
-
-                            $updAvatar = $pdo->prepare("UPDATE users SET avatar = ? WHERE id = ?");
-                            $updAvatar->execute([$newFileName, $userId]);
-
-                            $success = "Profilová fotografie byla úspěšně nahrána (JPEG 800×{$targetH}, kvalita 90).";
-                            $stmt->execute([$userId]);
-                            $user = $stmt->fetch();
-                        } else {
-                            $errors[] = "Nepodařilo se uložit zpracovaný obrázek na server.";
-                        }
-
-                        imagedestroy($srcImg);
-                        imagedestroy($dstImg);
-                    }
-                }
-            }
+    // 2) Nová profilová fotografie (JPEG 800 × XXX, kvalita 90)
+    } elseif ($action === 'upload_avatar') {
+        try {
+            $file = avatar_store(avatar_prepare($_FILES['avatar'] ?? []), $userId, $user['avatar']);
+            $pdo->prepare('UPDATE users SET avatar = ? WHERE id = ?')->execute([$file, $userId]);
+            [$w, $h] = getimagesize(AVATAR_DIR . $file);
+            $success = "Fotografie byla nahrána (JPEG {$w} × {$h} px, kvalita " . AVATAR_QUALITY . ').';
+            $user = $form = load_user($pdo, $userId);
+        } catch (InvalidArgumentException $ex) {
+            $errors[] = $ex->getMessage();
+        } catch (Throwable $ex) {
+            error_log((string)$ex);
+            $errors[] = 'Fotografii se nepodařilo uložit.';
         }
     }
 }
 
-$avatarFile      = $user['avatar'] ?? 'default_avatar.jpg';
-$avatarPath      = 'uploads/avatars/' . $avatarFile;
-$hasCustomAvatar = ($avatarFile !== 'default_avatar.jpg' && file_exists(__DIR__ . '/' . $avatarPath));
+$avatar = avatar_url($user['avatar']);
+$e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
 <html lang="cs">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Můj profil | Knihovní systém</title>
+    <title>Můj profil | Knihovna</title>
     <link rel="stylesheet" href="css/style.css">
-    <style>
-        .profile-container { max-width: 650px; margin: 40px auto; padding: 25px; border: 1px solid #ddd; border-radius: 8px; font-family: sans-serif; background: #fff; }
-        .avatar-box { text-align: center; margin-bottom: 20px; }
-        .avatar-img { width: 150px; height: 150px; object-fit: cover; border-radius: 50%; border: 3px solid #007bff; }
-        .avatar-placeholder { width: 150px; height: 150px; border-radius: 50%; background: #e9ecef; display: inline-flex; align-items: center; justify-content: center; font-size: 48px; color: #6c757d; border: 3px solid #ddd; }
-        .form-group { margin-bottom: 14px; }
-        .form-group label { display: block; font-weight: bold; margin-bottom: 5px; color: #333; }
-        .form-group input, .form-group select { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
-        .btn { padding: 10px 18px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: bold; }
-        .btn-primary { background: #007bff; color: #fff; }
-        .btn-primary:hover { background: #0056b3; }
-        .alert-error { background: #f8d7da; color: #842029; padding: 10px; border-radius: 4px; margin-bottom: 15px; }
-        .alert-success { background: #d1e7dd; color: #0f5132; padding: 10px; border-radius: 4px; margin-bottom: 15px; }
-        .badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
-        .badge-admin { background: #dc3545; color: #fff; }
-        .badge-user { background: #007bff; color: #fff; }
-        hr { margin: 25px 0; border: 0; border-top: 1px solid #eee; }
-    </style>
 </head>
 <body>
-<div class="profile-container">
-    <h2>Můj profil (<?= htmlspecialchars($user['login']) ?>)
-        <span class="badge <?= $user['role'] === 'admin' ? 'badge-admin' : 'badge-user' ?>">
-            <?= htmlspecialchars(strtoupper($user['role'])) ?>
-        </span>
-    </h2>
+<?php include __DIR__ . '/includes/navbar.php'; ?>
+<main>
+<div class="container">
+    <h1 class="page-title">Můj profil</h1>
 
-    <?php if (!empty($errors)): ?>
-        <div class="alert-error">
-            <?php foreach ($errors as $err): ?>
-                <div><?= htmlspecialchars($err) ?></div>
-            <?php endforeach; ?>
+    <?php if ($errors): ?>
+        <div class="alert alert-error" role="alert">
+            <?php foreach ($errors as $err): ?><div><?= $e($err) ?></div><?php endforeach; ?>
         </div>
     <?php endif; ?>
+    <?php if ($success): ?><div class="alert alert-success" role="status"><?= $e($success) ?></div><?php endif; ?>
 
-    <?php if ($success): ?>
-        <div class="alert-success"><?= htmlspecialchars($success) ?></div>
-    <?php endif; ?>
-
-    <div class="avatar-box">
-        <?php if ($hasCustomAvatar): ?>
-            <img src="<?= htmlspecialchars($avatarPath) ?>" alt="Profilová fotografie" class="avatar-img">
-        <?php else: ?>
-            <div class="avatar-placeholder">👤</div>
-        <?php endif; ?>
-    </div>
-
-    <form method="POST" enctype="multipart/form-data">
-        <input type="hidden" name="action" value="upload_avatar">
-        <div class="form-group">
-            <label for="avatar">Změnit profilovou fotografii (JPEG, PNG, GIF, WebP — max 5 MB):</label>
-            <input type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/gif,image/webp" required>
+    <!-- Osobní údaje a role -->
+    <section class="card">
+        <div class="profile-head">
+            <?php if ($avatar): ?>
+                <img src="<?= $e($avatar) ?>" alt="Profilová fotografie" class="avatar">
+            <?php else: ?>
+                <div class="avatar-placeholder" aria-hidden="true">👤</div>
+            <?php endif; ?>
+            <div>
+                <h2><?= $e($user['first_name'] . ' ' . $user['last_name']) ?></h2>
+                <p>Role v systému:
+                    <span class="badge <?= $user['role'] === 'admin' ? 'badge-admin' : 'badge-user' ?>">
+                        <?= $user['role'] === 'admin' ? 'Administrátor' : 'Uživatel' ?>
+                    </span>
+                </p>
+                <p style="margin-top:10px">
+                    <a class="btn btn-primary btn-small" href="messages/inbox.php">✉ Zprávy</a>
+                    <a class="btn btn-secondary btn-small" href="messages/new.php">Napsat zprávu</a>
+                </p>
+            </div>
         </div>
-        <button type="submit" class="btn btn-primary">Nahrát fotografii</button>
-    </form>
+        <hr style="margin:20px 0;border:0;border-top:1px solid #e5e7eb">
+        <dl class="info-list">
+            <dt>Login</dt><dd><?= $e($user['login']) ?></dd>
+            <dt>Jméno a příjmení</dt><dd><?= $e($user['first_name'] . ' ' . $user['last_name']) ?></dd>
+            <dt>E-mail</dt><dd><?= $e($user['email']) ?></dd>
+            <dt>Telefon</dt><dd><?= $e($user['phone']) ?></dd>
+            <dt>Pohlaví</dt><dd><?= $e(USER_GENDERS[$user['gender']] ?? $user['gender']) ?></dd>
+            <dt>Registrován</dt><dd><?= $e(date('d. m. Y H:i', strtotime($user['created_at']))) ?></dd>
+        </dl>
+    </section>
 
-    <hr>
+    <!-- Změna fotografie -->
+    <section class="card form-container">
+        <h2>Změnit profilovou fotografii</h2>
+        <form method="POST" enctype="multipart/form-data" class="js-validate" novalidate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="upload_avatar">
+            <div class="form-group">
+                <label for="avatar">Nová fotografie</label>
+                <input class="form-control" type="file" id="avatar" name="avatar" required data-rule="photo" data-preview="avatar-preview"
+                       accept=".jpg,.jpeg,.png,.gif,.bmp,.tif,.tiff,.webp,image/jpeg,image/png,image/gif,image/bmp,image/tiff,image/webp">
+                <small class="form-hint">JPEG, PNG, GIF, BMP, TIFF nebo WebP, max. 10 MB. Uloží se jako JPEG 800 px na šířku.</small>
+                <img id="avatar-preview" class="photo-preview" alt="Náhled fotografie" hidden>
+            </div>
+            <button type="submit" class="btn btn-primary">Nahrát fotografii</button>
+        </form>
+    </section>
 
-    <h3>Upravit osobní údaje</h3>
-    <form method="POST">
-        <input type="hidden" name="action" value="update_profile">
+    <!-- Úprava osobních údajů -->
+    <section class="card form-container">
+        <h2>Upravit osobní údaje</h2>
+        <form method="POST" class="js-validate" novalidate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="update_profile">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="first_name">Jméno *</label>
+                    <input class="form-control" type="text" id="first_name" name="first_name" value="<?= $e($form['first_name']) ?>" maxlength="50" data-rule="name" required>
+                </div>
+                <div class="form-group">
+                    <label for="last_name">Příjmení *</label>
+                    <input class="form-control" type="text" id="last_name" name="last_name" value="<?= $e($form['last_name']) ?>" maxlength="50" data-rule="name" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="email">E-mail *</label>
+                <input class="form-control" type="email" id="email" name="email" value="<?= $e($form['email']) ?>" maxlength="100" data-rule="email" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="phone">Telefon *</label>
+                    <input class="form-control" type="tel" id="phone" name="phone" value="<?= $e($form['phone']) ?>" maxlength="20" data-rule="phone" required>
+                </div>
+                <div class="form-group">
+                    <label for="gender">Pohlaví *</label>
+                    <select class="form-control" id="gender" name="gender" required><?= gender_options($form['gender']) ?></select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="password">Nové heslo</label>
+                    <input class="form-control" type="password" id="password" name="password" maxlength="72" autocomplete="new-password" data-rule="password" placeholder="Ponechte prázdné = beze změny">
+                </div>
+                <div class="form-group">
+                    <label for="password_confirm">Nové heslo znovu</label>
+                    <input class="form-control" type="password" id="password_confirm" name="password_confirm" autocomplete="new-password" data-rule="confirm">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Uložit změny</button>
+        </form>
+    </section>
 
-        <div class="form-group">
-            <label for="first_name">Jméno*</label>
-            <input type="text" id="first_name" name="first_name" value="<?= htmlspecialchars($user['first_name']) ?>" required>
-        </div>
-
-        <div class="form-group">
-            <label for="last_name">Příjmení*</label>
-            <input type="text" id="last_name" name="last_name" value="<?= htmlspecialchars($user['last_name']) ?>" required>
-        </div>
-
-        <div class="form-group">
-            <label for="email">E-mail*</label>
-            <input type="email" id="email" name="email" value="<?= htmlspecialchars($user['email']) ?>" required>
-        </div>
-
-        <div class="form-group">
-            <label for="phone">Telefon*</label>
-            <input type="tel" id="phone" name="phone" value="<?= htmlspecialchars($user['phone']) ?>" required>
-        </div>
-
-        <div class="form-group">
-            <label for="gender">Pohlaví*</label>
-            <select id="gender" name="gender" required>
-                <option value="male" <?= $user['gender'] === 'male' ? 'selected' : '' ?>>Muž</option>
-                <option value="female" <?= $user['gender'] === 'female' ? 'selected' : '' ?>>Žena</option>
-                <option value="other" <?= $user['gender'] === 'other' ? 'selected' : '' ?>>Jiné</option>
-            </select>
-        </div>
-
-        <div class="form-group">
-            <label for="new_password">Nové heslo (ponechte prázdné, pokud nechcete měnit)</label>
-            <input type="password" id="new_password" name="new_password" minlength="6" placeholder="Min. 6 znaků">
-        </div>
-
-        <button type="submit" class="btn btn-primary">Uložit změny</button>
-    </form>
-
-    <hr>
-    <p><a href="logout.php" style="color: #dc3545; font-weight: bold;">Odhlásit se</a></p>
+    <p><a class="btn btn-danger" href="logout.php">Odhlásit se</a></p>
 </div>
+</main>
+<script src="js/validation.js"></script>
 </body>
 </html>

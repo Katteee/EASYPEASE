@@ -22,7 +22,7 @@ try {
     exit('Zprávu se nepodařilo načíst.');
 }
 if (!$message) { http_response_code(404); exit('Zpráva nebyla nalezena.'); }
-try { $message['body'] = message_decrypt($message['body']); } catch (Throwable $e) { error_log((string)$e); http_response_code(503); exit('Zprávu nelze dešifrovat.'); }
+try { $message['body'] = message_decrypt($message['body']); $message['subject'] = message_decrypt($message['subject']); } catch (Throwable $e) { error_log((string)$e); http_response_code(503); exit('Zprávu nelze dešifrovat.'); }
 $received = (int)$message['receiver_id'] === $userId;
 msg_header('Detail zprávy', $received ? 'inbox' : 'sent');
 ?>

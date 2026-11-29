@@ -1,95 +1,107 @@
 <?php
+/**
+ * Přihlášení uživatele.
+ * Bezpečnost: připravené dotazy (SQL injection), password_verify (hash hesla),
+ * session_regenerate_id (session fixation), vazba relace na prohlížeč (session hijacking),
+ * CSRF token, automatické odhlášení po 20 min nečinnosti (includes/auth_check.php).
+ */
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/auth_check.php';
 
-// Если пользователь уже вошёл — отправляем в профиль
+// Přihlášeného uživatele rovnou přesměrujeme do profilu.
 if (isset($_SESSION['user_id'])) {
-    header("Location: profile.php");
+    header('Location: profile.php');
     exit();
 }
 
 $error = '';
-$msg = $_GET['msg'] ?? '';
+$info  = '';
+$login = '';
+$msg   = $_GET['msg'] ?? '';
 
 if ($msg === 'timeout') {
-    $error = "Byli jste odhlášeni z důvodu neaktivity (20 minut).";
+    $info = 'Byli jste automaticky odhlášeni z důvodu neaktivity (20 minut).';
 } elseif ($msg === 'security') {
-    $error = "Relace byla ukončena z bezpečnostních důvodů. Přihlaste se prosím znovu.";
+    $error = 'Relace byla ukončena z bezpečnostních důvodů. Přihlaste se prosím znovu.';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $login    = trim($_POST['login'] ?? '');
-    $password = $_POST['password'] ?? '';
+    $login    = is_string($_POST['login'] ?? null) ? trim($_POST['login']) : '';
+    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
-    if (!empty($login) && !empty($password)) {
-        $stmt = $pdo->prepare("SELECT * FROM users WHERE login = ?");
+    if (!csrf_valid()) {
+        $error = 'Platnost formuláře vypršela, odešlete ho prosím znovu.';
+    } elseif ($login === '' || $password === '') {
+        $error = 'Vyplňte login i heslo.';
+    } else {
+        $stmt = $pdo->prepare('SELECT id, login, password, role, first_name FROM users WHERE login = ?');
         $stmt->execute([$login]);
         $user = $stmt->fetch();
 
-        // Проверка пароля через password_verify()
         if ($user && password_verify($password, $user['password'])) {
-            // Регенерация ID сессии (защита от Session Fixation)
+            // Nové ID relace po přihlášení – ochrana proti session fixation.
             session_regenerate_id(true);
 
-            $_SESSION['user_id']       = $user['id'];
+            $_SESSION['user_id']       = (int)$user['id'];
             $_SESSION['login']         = $user['login'];
             $_SESSION['role']          = $user['role'];
             $_SESSION['first_name']    = $user['first_name'];
             $_SESSION['USER_AGENT']    = $_SERVER['HTTP_USER_AGENT'] ?? '';
             $_SESSION['LAST_ACTIVITY'] = time();
+            unset($_SESSION['csrf_token']); // nový token pro přihlášenou relaci
 
-            header("Location: profile.php");
+            // Případné přehashování hesla, pokud PHP mezitím změnilo výchozí algoritmus.
+            if (password_needs_rehash($user['password'], PASSWORD_DEFAULT)) {
+                $pdo->prepare('UPDATE users SET password = ? WHERE id = ?')
+                    ->execute([password_hash($password, PASSWORD_DEFAULT), $user['id']]);
+            }
+
+            header('Location: profile.php');
             exit();
-        } else {
-            $error = "Nesprávné přihlašovací jméno nebo heslo.";
         }
-    } else {
-        $error = "Vyplňte všechna pole.";
+        // Stejná hláška pro neexistující login i špatné heslo (neprozrazujeme, které účty existují).
+        $error = 'Nesprávné přihlašovací jméno nebo heslo.';
     }
 }
+$e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
 <html lang="cs">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Přihlášení | Knihovní systém</title>
+    <title>Přihlášení | Knihovna</title>
     <link rel="stylesheet" href="css/style.css">
-    <style>
-        .form-container { max-width: 400px; margin: 40px auto; padding: 25px; border: 1px solid #ddd; border-radius: 8px; font-family: sans-serif; background: #fff; }
-        .form-group { margin-bottom: 15px; }
-        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
-        .form-group input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
-        .btn-submit { width: 100%; padding: 10px; background: #28a745; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; }
-        .btn-submit:hover { background: #218838; }
-        .alert-error { background: #f8d7da; color: #842029; padding: 10px; border-radius: 4px; margin-bottom: 15px; }
-    </style>
 </head>
 <body>
-<div class="form-container">
-    <h2>Přihlášení do systému</h2>
+<?php include __DIR__ . '/includes/navbar.php'; ?>
+<main>
+<div class="container">
+<div class="card auth-card">
+    <h1 class="page-title">Přihlášení do systému</h1>
 
-    <?php if ($error): ?>
-        <div class="alert-error"><?= htmlspecialchars($error) ?></div>
-    <?php endif; ?>
+    <?php if ($info): ?><div class="alert alert-info" role="status"><?= $e($info) ?></div><?php endif; ?>
+    <?php if ($error): ?><div class="alert alert-error" role="alert"><?= $e($error) ?></div><?php endif; ?>
 
-    <form method="POST">
+    <form method="POST" class="js-validate" novalidate>
+        <?= csrf_field() ?>
         <div class="form-group">
             <label for="login">Login (uživatelské jméno)</label>
-            <input type="text" id="login" name="login" required>
+            <input class="form-control" type="text" id="login" name="login" value="<?= $e($login) ?>"
+                   maxlength="50" autocomplete="username" required autofocus>
         </div>
-
         <div class="form-group">
             <label for="password">Heslo</label>
-            <input type="password" id="password" name="password" required>
+            <input class="form-control" type="password" id="password" name="password" maxlength="72"
+                   autocomplete="current-password" required>
         </div>
-
-        <button type="submit" class="btn-submit">Přihlásit se</button>
+        <button type="submit" class="btn btn-success btn-block">Přihlásit se</button>
     </form>
 
-    <p style="text-align: center; margin-top: 15px;">
-        Nemáte účet? <a href="register.php">Zaregistrujte se</a>
-    </p>
+    <p style="text-align:center;margin-top:15px">Nemáte účet? <a href="register.php"><strong>Zaregistrujte se</strong></a></p>
 </div>
+</div>
+</main>
+<script src="js/validation.js"></script>
 </body>
 </html>

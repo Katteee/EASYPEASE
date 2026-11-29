@@ -1,1 +1,8 @@
 .DS_Store
+
+# Tajný šifrovací klíč aplikace – generuje se automaticky, NIKDY ho necommitujte
+config/app_key.php
+
+# Nahrané profilové fotografie uživatelů (osobní údaje)
+uploads/*
+!uploads/.htaccess

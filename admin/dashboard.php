@@ -3,6 +3,7 @@
 // Access is allowed only to administrators.
 // admin_guard.php also loads the database connection.
 require_once __DIR__ . '/../includes/admin_guard.php';
+require_once __DIR__ . '/../includes/user_service.php'; // dešifrování e-mailu
 
 // Dashboard statistics from MySQL.
 $stats = [
@@ -33,6 +34,7 @@ $recentUsers = $pdo->query("
     ORDER BY created_at DESC, id DESC
     LIMIT 5
 ")->fetchAll();
+$recentUsers = array_map('user_decrypt', $recentUsers); // e-mail je v DB šifrovaný
 
 // Five most recent reservations.
 $recentReservations = $pdo->query("

@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 <!DOCTYPE html><html lang="cs"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= $editing ? 'Upravit knihu' : 'Přidat knihu' ?> | Knihovna</title><link rel="stylesheet" href="css/style.css"></head><body>
-<?php include __DIR__ . '/../includes/navbar.php'; ?>
+<?php include __DIR__ . '/includes/navbar.php'; ?>
 <main><div class="container"><h1 class="page-title"><?= $editing ? 'Upravit knihu' : 'Přidat novou knihu' ?></h1>
 <?php foreach ($errors as $error): ?><div class="alert alert-error" role="alert"><?= e($error) ?></div><?php endforeach; ?>
 <div class="card form-container"><form method="post"><input type="hidden" name="csrf" value="<?= e($_SESSION['admin_books_csrf']) ?>">

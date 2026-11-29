@@ -38,7 +38,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors[] = 'Příjemce neexistuje.';
             } else {
                 $stmt = $pdo->prepare('INSERT INTO messages (sender_id, receiver_id, subject, body) VALUES (?, ?, ?, ?)');
-                $stmt->execute([$userId, $receiverId, $subject, message_encrypt($body)]);
+                // Předmět i text zprávy se ukládají šifrovaně (AES-256-GCM).
+                $stmt->execute([$userId, $receiverId, message_encrypt($subject), message_encrypt($body)]);
                 $_SESSION['message_notice'] = 'Zpráva byla úspěšně odeslána.';
                 header('Location: sent.php', true, 303);
                 exit;

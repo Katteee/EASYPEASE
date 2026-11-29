@@ -531,3 +531,145 @@ textarea.form-control {
         max-width: 100%;
     }
 }
+
+
+/* ===== FORMULÁŘE UŽIVATELE – validace, fotografie, profil ===== */
+
+.auth-card {
+    max-width: 520px;
+    margin: 0 auto;
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 16px;
+}
+
+.form-hint {
+    display: block;
+    margin-top: 4px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.field-error {
+    display: block;
+    min-height: 0;
+    margin-top: 4px;
+    color: #b91c1c;
+    font-size: 13px;
+}
+
+.form-control.is-invalid {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.form-control.is-valid {
+    border-color: #16a34a;
+}
+
+.btn-block {
+    width: 100%;
+}
+
+.photo-preview {
+    display: block;
+    max-width: 200px;
+    margin-top: 10px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+}
+
+.avatar {
+    width: 150px;
+    height: 150px;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 3px solid #2563eb;
+}
+
+.avatar-placeholder {
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    background: #e5e7eb;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 56px;
+    color: #64748b;
+}
+
+.avatar-small {
+    width: 40px;
+    height: 40px;
+    object-fit: cover;
+    border-radius: 50%;
+    vertical-align: middle;
+}
+
+.profile-head {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.info-list {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 16px;
+}
+
+.info-list dt {
+    font-weight: 600;
+    color: #475569;
+}
+
+.info-list dd {
+    overflow-wrap: anywhere;
+}
+
+.badge-admin {
+    background: #dc2626;
+    color: white;
+}
+
+.badge-user {
+    background: #2563eb;
+    color: white;
+}
+
+/* Upozornění na nové zprávy pod navigací */
+.notify-bar {
+    background: #fef3c7;
+    border-bottom: 1px solid #fde68a;
+    color: #92400e;
+    padding: 10px 0;
+}
+
+.notify-bar a {
+    text-decoration: underline;
+    font-weight: 600;
+}
+
+@media (max-width: 600px) {
+    .form-row {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-head {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .info-list {
+        grid-template-columns: 1fr;
+    }
+
+    .info-list dd {
+        margin-bottom: 8px;
+    }
+}

@@ -122,3 +122,16 @@ if ($isLoggedIn) {
         </ul>
     </div>
 </nav>
+
+<?php
+// Notifikace o nových (nepřečtených) zprávách – zobrazí se na každé stránce
+// kromě samotné sekce zpráv, kde je uživatel vidí přímo v seznamu.
+if ($unreadCount > 0 && !preg_match('~/messages/[^/]+$~', $scriptPath)): ?>
+<div class="notify-bar" role="status">
+    <div class="container">
+        📬 Máte <strong><?= $unreadCount ?></strong>
+        <?= $unreadCount === 1 ? 'novou nepřečtenou zprávu' : ($unreadCount < 5 ? 'nové nepřečtené zprávy' : 'nových nepřečtených zpráv') ?>.
+        <a href="<?= $prefix ?>messages/inbox.php">Zobrazit přijaté zprávy</a>
+    </div>
+</div>
+<?php endif; ?>

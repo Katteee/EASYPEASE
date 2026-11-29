@@ -21,7 +21,7 @@ if ($error): ?><div class="alert alert-error" role="alert"><?= msg_h($error) ?><
 <?php foreach ($messages as $message): ?>
 <a class="message-item" href="detail.php?id=<?= (int)$message['id'] ?>">
 <div><strong>Komu: <?= msg_h($message['first_name'] . ' ' . $message['last_name']) ?></strong>
-<p><?= msg_h($message['subject']) ?></p><span class="badge <?= $message['is_read'] ? 'badge-success' : 'badge-warning' ?>"><?= $message['is_read'] ? 'Přečteno' : 'Nepřečteno' ?></span></div>
+<p><?= msg_h(msg_subject($message['subject'])) ?></p><span class="badge <?= $message['is_read'] ? 'badge-success' : 'badge-warning' ?>"><?= $message['is_read'] ? 'Přečteno' : 'Nepřečteno' ?></span></div>
 <span class="message-date"><?= msg_h(msg_date($message['created_at'])) ?></span></a>
 <?php endforeach; ?></div>
 <?php msg_footer(); ?>

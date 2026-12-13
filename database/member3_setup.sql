@@ -1,4 +1,4 @@
 -- Tento soubor je zachován jen kvůli kompatibilitě se staršími instalacemi.
 -- Instalaci databáze, migraci starých dat (šifrování e-mailů, telefonů a zpráv)
 -- a vytvoření výchozího administrátora nyní provádí skript tools/setup.php.
--- Postup viz MANUAL.md.
+-- Postup viz README.md.

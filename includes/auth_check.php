@@ -4,11 +4,23 @@ if (session_status() === PHP_SESSION_NONE) {
     session_set_cookie_params([
         'lifetime' => 0,
         'path'     => '/',
+        'secure'   => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off', // na HTTPS posílat cookie jen šifrovaně
         'httponly' => true,
         'samesite' => 'Lax'
     ]);
-    ini_set('session.use_strict_mode', '1'); // odmítnout neznámé (podvržené) ID relace – ochrana proti session fixation
+    ini_set('session.use_strict_mode', '1');   // odmítnout neznámé (podvržené) ID relace – ochrana proti session fixation
+    ini_set('session.use_only_cookies', '1');  // ID relace nikdy z URL (nelze ho podstrčit odkazem)
     session_start();
+}
+
+// Pravidelná obměna ID relace (každých 5 minut) – případně odcizené ID rychle přestane platit.
+if (isset($_SESSION['user_id'])) {
+    if (!isset($_SESSION['ID_CREATED'])) {
+        $_SESSION['ID_CREATED'] = time();
+    } elseif (time() - $_SESSION['ID_CREATED'] > 300) {
+        session_regenerate_id(true);
+        $_SESSION['ID_CREATED'] = time();
+    }
 }
 
 // Základní URL aplikace (funguje v kořeni serveru i v podsložce, např. /EASYPEASE)

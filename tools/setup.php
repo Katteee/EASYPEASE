@@ -73,6 +73,12 @@ try {
         say('✔ Tabulka users převedena na novou strukturu.');
     }
     $pdo->exec('ALTER TABLE messages MODIFY subject TEXT NOT NULL');
+    // Starší databáze měly u knih ISBN, žánr a rok jako NOT NULL – ukázková data i formulář knih ale ukládají NULL.
+    // (MODIFY zachová index UNIQUE u isbn; opakované spuštění nic nemění.)
+    $pdo->exec('ALTER TABLE books
+        MODIFY isbn VARCHAR(20) NULL,
+        MODIFY genre VARCHAR(50) NULL,
+        MODIFY year_published INT NULL');
 
     // Zašifrování dosud nešifrovaných osobních údajů
     $rows = $pdo->query("SELECT id, email, phone FROM users WHERE email NOT LIKE 'enc:v1:%' OR phone NOT LIKE 'enc:v1:%' OR email_hash IS NULL")->fetchAll();

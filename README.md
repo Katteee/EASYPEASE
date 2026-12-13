@@ -103,7 +103,7 @@ Menu **Moje rezervace** – přehled a zrušení rezervací.
 | SQL injection | výhradně připravené dotazy PDO (`prepare` + `execute`), `ATTR_EMULATE_PREPARES = false` |
 | XSS | veškerý výstup přes `htmlspecialchars()` |
 | CSRF | token v relaci u všech formulářů, porovnání `hash_equals()` |
-| Session hijacking | vazba relace na User-Agent, cookie `HttpOnly` + `SameSite=Lax`, `session.use_strict_mode` |
+| Session hijacking | vazba relace na User-Agent, cookie `HttpOnly` + `SameSite=Lax` (+ `Secure` na HTTPS), `session.use_strict_mode`, `session.use_only_cookies`, obměna ID relace každých 5 minut |
 | Session fixation | `session_regenerate_id(true)` po přihlášení |
 | Neaktivita | automatické odhlášení po 20 minutách (`includes/auth_check.php`) |
 | Nahrávání souborů | typ zjišťován z obsahu (`finfo`), kontrola rozlišení před dekódováním, nový název generuje server, obrázek je vždy překódován; ve složce `uploads/` je zakázáno spouštění skriptů |

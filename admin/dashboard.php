@@ -1,4 +1,3 @@
-
 <?php
 // Access is allowed only to administrators.
 // admin_guard.php also loads the database connection.

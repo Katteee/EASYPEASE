@@ -6,3 +6,6 @@ config/app_key.php
 # Nahrané profilové fotografie uživatelů (osobní údaje)
 uploads/*
 !uploads/.htaccess
+
+# Soubory Visual Studia
+.vs/

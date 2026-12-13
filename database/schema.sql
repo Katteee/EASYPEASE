@@ -23,13 +23,14 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 -- 2. Tabulka knih
+--    isbn, genre, year_published jsou nepovinné (NULL = neuvedeno); UNIQUE u isbn povoluje více hodnot NULL
 CREATE TABLE IF NOT EXISTS books (
     id INT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(255) NOT NULL,
     author VARCHAR(150) NOT NULL,
-    isbn VARCHAR(20) UNIQUE NOT NULL,
-    genre VARCHAR(50) NOT NULL,
-    year_published INT NOT NULL,
+    isbn VARCHAR(20) NULL UNIQUE,
+    genre VARCHAR(50) NULL,
+    year_published INT NULL,
     description TEXT,
     total_copies INT NOT NULL DEFAULT 1,
     available_copies INT NOT NULL DEFAULT 1,

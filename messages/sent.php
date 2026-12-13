@@ -1,4 +1,7 @@
 <?php
+/**
+ * Složka odeslaných zpráv přihlášeného uživatele (včetně stavu přečtení u příjemce).
+ */
 require_once __DIR__ . '/common.php';
 $userId = (int)$_SESSION['user_id'];
 $messages = [];

@@ -1,4 +1,8 @@
 <?php
+/**
+ * Nová zpráva (případně odpověď přes new.php?reply=ID). Ověří příjemce a CSRF token,
+ * předmět i text zašifruje (AES-256-GCM) a uloží do DB; zpráva se pak objeví ve složce Odeslané.
+ */
 require_once __DIR__ . '/common.php';
 require_once __DIR__ . '/../includes/message_crypto.php';
 $_SESSION['messages_csrf'] ??= bin2hex(random_bytes(32));

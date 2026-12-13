@@ -1,4 +1,8 @@
 <?php
+/**
+ * Společný základ sekce Zprávy: vyžaduje přihlášení, načte šifrování zpráv
+ * a poskytuje pomocné funkce (escapování, formát data, hlavička s navigací Přijaté / Odeslané / Nová).
+ */
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/message_crypto.php';

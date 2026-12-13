@@ -1,4 +1,7 @@
 <?php
+/**
+ * Přijaté zprávy přihlášeného uživatele, nepřečtené jsou zvýrazněné.
+ */
 require_once __DIR__ . '/common.php';
 $userId = (int)$_SESSION['user_id'];
 $messages = [];

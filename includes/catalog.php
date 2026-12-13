@@ -1,4 +1,8 @@
 <?php
+/**
+ * Společné funkce katalogu a rezervací: escapování výstupu, načtení přihlášeného uživatele,
+ * hlavička/patička stránky a tlačítko rezervace. Obsahuje i CSRF token pro formuláře katalogu.
+ */
 require_once __DIR__ . '/auth_check.php';
 require_once __DIR__ . '/../config/db.php';
 

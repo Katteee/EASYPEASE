@@ -1,4 +1,8 @@
 <?php
+/**
+ * Detail knihy z katalogu (book.php?book_id=ID).
+ * Zobrazí údaje o knize, dostupnost a tlačítko pro rezervaci (jen přihlášeným).
+ */
 require __DIR__ . '/includes/catalog.php';
 $id = filter_var($_GET['book_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $book = null;

@@ -1,4 +1,9 @@
 <?php
+/**
+ * Ochrana stránek administrace – pustí dál jen přihlášeného uživatele s rolí „admin“.
+ * Role se ověřuje přímo v databázi (ne jen v session), takže odebrání role platí okamžitě.
+ * Obsahuje také pomocné funkce pro escapování výstupu a CSRF token administrace.
+ */
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/auth_check.php';
 require_login();

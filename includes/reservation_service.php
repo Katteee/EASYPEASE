@@ -1,4 +1,8 @@
 <?php
+/**
+ * Změna stavu rezervace (vytvoření / zrušení / dokončení) v jedné transakci.
+ * Hlídá oprávnění (dokončit smí jen admin) a počet volných kusů knihy (řádky se zamykají FOR UPDATE).
+ */
 
 function change_reservation(PDO $pdo, int $userId, int $bookId, string $action, ?int $reservationId = null): void
 {

@@ -1,4 +1,8 @@
 <?php
+/**
+ * Přehled rezervací přihlášeného uživatele (admin vidí i rezervace všech uživatelů),
+ * filtrování podle stavu a akce zrušit / dokončit.
+ */
 require __DIR__ . '/includes/catalog.php';
 if (!isset($_SESSION['user_id'])) {
     header('Location: login.php');

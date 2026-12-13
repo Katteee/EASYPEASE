@@ -1,4 +1,8 @@
 <?php
+/**
+ * Detail zprávy. Zobrazit ji smí jen odesílatel nebo příjemce; při prvním otevření příjemcem
+ * se označí jako přečtená. Předmět i text se dešifrují až při zobrazení.
+ */
 require_once __DIR__ . '/common.php';
 require_once __DIR__ . '/../includes/message_crypto.php';
 $userId = (int)$_SESSION['user_id'];

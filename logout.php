@@ -1,4 +1,7 @@
 <?php
+/**
+ * Odhlášení uživatele: smaže data relace na serveru i cookie relace v prohlížeči.
+ */
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }

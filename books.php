@@ -1,4 +1,8 @@
 <?php
+/**
+ * Katalog knih – vyhledávání (název, autor, ISBN), filtrování (žánr, autor, dostupnost, rok),
+ * řazení a stránkování. Podmínky se skládají jen z připravených parametrů (ochrana proti SQL injection).
+ */
 require __DIR__ . '/includes/catalog.php';
 $q = catalog_text($_GET, 'q');
 $genre = catalog_text($_GET, 'genre');
